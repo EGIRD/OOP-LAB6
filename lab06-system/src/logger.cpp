@@ -5,7 +5,7 @@
 
 Logger::Logger(const std::wstring& logFilePath) : fileEnabled(false) {
     if (!logFilePath.empty()) {
-        fileStream.open(logFilePath, std::ios::out | std::ios::app);
+        fileStream.open(logFilePath.c_str(), std::ios::out | std::ios::app);
         if (fileStream.is_open()) {
             fileEnabled = true;
         }
