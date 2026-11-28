@@ -1,0 +1,40 @@
+```plantuml
+@startuml
+title Архитектура утилиты очистки устаревших записей реестра (Вариант 10)
+
+actor Пользователь as User
+participant "main.cpp\n(CLI & Управление)" as Main
+participant "RegistryCleaner\n(Бизнес-логика)" as Cleaner
+participant "Logger\n(Журналирование)" as Log
+database "Реестр Windows\n(HKCU\\Software\\OSiSP\\Lab06)" as Reg
+
+User -> Main : Запуск (--student, --run, --mode, --ttl)
+Main -> Cleaner : ValidateSandboxPath()
+Cleaner -> Log : Log("SECURITY_CHECK", "OK")
+
+alt mode == "full" или "gen"
+    Main -> Cleaner : GenerateTestData(count, ttl, SEED)
+    Cleaner -> Reg : RegCreateKeyExW() / RegSetValueExW()
+    Cleaner -> Log : Log("GENERATE_DATA", "OK")
+end
+
+Main -> Cleaner : AnalyzeRecords(metrics)
+Cleaner -> Reg : RegOpenKeyExW() / RegEnumKeyExW()
+loop Для каждого подраздела Record_XXXX
+    Cleaner -> Reg : RegQueryValueExW(Value, CreatedUTC, TTL_Days)
+    Cleaner -> Cleaner : Сравнение UTC + TTL с GetSystemTime()
+end
+Cleaner --> Main : Список ConfigRecord + метрики QPC
+
+Main -> Cleaner : PrintChangePlan(records)
+Cleaner --> User : Вывод таблицы [УДАЛИТЬ] / [ОСТАВИТЬ]
+
+User -> Main : Подтверждение (y / --yes)
+Main -> Cleaner : ExecuteCleanup(records, metrics)
+loop Для каждой просроченной записи
+    Cleaner -> Reg : RegDeleteValueW()
+    Cleaner -> Reg : RegDeleteKeyExW()
+    Cleaner -> Reg : RegCloseKey()
+end
+Cleaner -> Log : Log("CLEANUP_COMPLETE", "OK")
+@enduml
